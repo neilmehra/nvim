@@ -4,13 +4,10 @@ return {
     commit = "c3cb0e2b0916a879c4d3dcb5737e6c046dd0afc5",
     ft = "cpp",
     dependencies = {
-      {
-        "MunifTanjim/nui.nvim",
-      },
+      { "MunifTanjim/nui.nvim" },
     },
     opts = {
       local_config_file_name = ".competitest.lua",
-
       floating_border = "solid",
       floating_border_highlight = "FloatBorder",
       picker_ui = {
@@ -90,7 +87,6 @@ return {
           { 3, { { 1, "eo" }, { 1, "se" } } },
         },
       },
-
       save_current_file = true,
       save_all_files = false,
       compile_directory = ".",
@@ -112,41 +108,19 @@ return {
       maximum_time = 5000,
       output_compare_method = "squish",
       view_output_diff = true,
-
       testcases_directory = ".",
       testcases_use_single_file = true,
       testcases_auto_detect_storage = true,
       testcases_single_file_format = "$(FNOEXT).testcases",
-
       companion_port = 27121,
       receive_print_message = true,
     },
     keys = {
-      {
-        "<leader>ca",
-        "<cmd>CompetiTest add_testcase<CR>",
-        desc = "CompetiTest Add",
-      },
-      {
-        "<leader>cr",
-        "<cmd>CompetiTest run<CR>",
-        desc = "CompetiTest Run",
-      },
-      {
-        "<leader>ce",
-        "<cmd>CompetiTest edit_testcase<CR>",
-        desc = "CompetiTest Edit",
-      },
-      {
-        "<leader>cd",
-        "<cmd>CompetiTest delete_testcase<CR>",
-        desc = "CompetiTest Delete",
-      },
-      {
-        "<leader>ct",
-        "<cmd>CompetiTest receive testcases<CR>",
-        desc = "CompetiTest Receive Testcases",
-      },
+      { "<leader>ca", "<cmd>CompetiTest add_testcase<CR>", desc = "CompetiTest Add" },
+      { "<leader>cr", "<cmd>CompetiTest run<CR>", desc = "CompetiTest Run" },
+      { "<leader>ce", "<cmd>CompetiTest edit_testcase<CR>", desc = "CompetiTest Edit" },
+      { "<leader>cd", "<cmd>CompetiTest delete_testcase<CR>", desc = "CompetiTest Delete" },
+      { "<leader>ct", "<cmd>CompetiTest receive testcases<CR>", desc = "CompetiTest Receive Testcases" },
     },
   },
 }

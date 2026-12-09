@@ -4,6 +4,9 @@ return {
     event = { "BufReadPost", "BufNewFile" },
     opts = {
       on_attach = function(bufnr)
+        if vim.api.nvim_buf_get_name(bufnr):match("%.ipynb$") then
+          return false
+        end
         local gs = require("gitsigns")
         local function map(mode, l, r, desc)
           vim.keymap.set(mode, l, r, { buffer = bufnr, desc = desc })
@@ -21,22 +24,27 @@ return {
       end,
     },
   },
+
   {
     "sindrets/diffview.nvim",
     dependencies = { "nvim-lua/plenary.nvim" },
     cmd = {
-      "DiffviewOpen", "DiffviewClose", "DiffviewToggleFiles",
-      "DiffviewFocusFiles", "DiffviewFileHistory", "DiffviewRefresh",
+      "DiffviewOpen",
+      "DiffviewClose",
+      "DiffviewToggleFiles",
+      "DiffviewFocusFiles",
+      "DiffviewFileHistory",
+      "DiffviewRefresh",
     },
     opts = {
       enhanced_diff_hl = true,
       view = { merge_tool = { layout = "diff3_mixed" } },
     },
     keys = {
-      { "<leader>gd", "<cmd>DiffviewOpen<cr>",          desc = "Diffview: working tree" },
+      { "<leader>gd", "<cmd>DiffviewOpen<cr>", desc = "Diffview: working tree" },
       { "<leader>gc", "<cmd>DiffviewOpen --cached<cr>", desc = "Diffview: staged" },
       { "<leader>gh", "<cmd>DiffviewFileHistory %<cr>", desc = "Diffview: file history" },
-      { "<leader>gq", "<cmd>DiffviewClose<cr>",         desc = "Diffview: close" },
+      { "<leader>gq", "<cmd>DiffviewClose<cr>", desc = "Diffview: close" },
     },
   },
 }

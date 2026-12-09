@@ -23,10 +23,10 @@ function M.attach(bufnr)
   -- Diagnostics
   map("n", "gl", vim.diagnostic.open_float, "Diagnostics: float")
   map("n", "<leader>lj", function()
-    vim.diagnostic.jump { count = -1, float = true }
+    vim.diagnostic.jump { count = 1, float = true }
   end, "Diagnostics: next")
   map("n", "<leader>lk", function()
-    vim.diagnostic.jump { count = 1, float = true }
+    vim.diagnostic.jump { count = -1, float = true }
   end, "Diagnostics: prev")
   map("n", "<leader>lq", vim.diagnostic.setloclist, "Diagnostics: loclist")
 

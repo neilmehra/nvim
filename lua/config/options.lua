@@ -1,3 +1,8 @@
+local nvim_py = vim.fn.stdpath("data") .. "/venv/bin/python"
+if vim.fn.executable(nvim_py) == 1 then
+  vim.g.python3_host_prog = nvim_py
+end
+
 vim.opt.clipboard = "unnamedplus"
 vim.opt.completeopt = { "menuone", "noselect" }
 vim.opt.fileencoding = "utf-8"
@@ -8,6 +13,8 @@ vim.opt.mouse = ""
 vim.opt.pumheight = 10
 vim.opt.splitbelow = true
 vim.opt.splitright = true
+vim.opt.splitkeep = "screen"
+vim.opt.autoread = true
 vim.opt.swapfile = false
 vim.opt.termguicolors = true
 vim.opt.timeout = true
@@ -26,41 +33,37 @@ vim.opt.formatoptions:remove({ "c", "r", "o" })
 vim.opt.shortmess:append("c")
 vim.opt.guifont = "JetBrainsMono Nerd Font:h13"
 
--- chrome reduction: cmdline owned by noice (popup), no mode echo, no ruler
-vim.opt.cmdheight   = 0     -- bottom cmdline vanishes when idle
-vim.opt.showmode    = false -- mode shown by cursor shape only
-vim.opt.showcmd     = false
-vim.opt.ruler       = false
-vim.opt.showtabline = 0     -- never show tabline
-vim.opt.laststatus  = 3     -- one global statusline, even with splits
+vim.opt.cmdheight = 0
+vim.opt.showmode = false
+vim.opt.showcmd = false
+vim.opt.ruler = false
+vim.opt.showtabline = 0
+vim.opt.laststatus = 3
 
--- gutter: stable single-col, tighter number gutter
-vim.opt.number         = true
+vim.opt.number = true
 vim.opt.relativenumber = true
-vim.opt.numberwidth    = 3
-vim.opt.signcolumn     = "yes:1"
-vim.opt.cursorline     = true
-vim.opt.cursorlineopt  = "number"  -- only the number highlights, not the whole row
-vim.opt.scrolloff      = 8
-vim.opt.sidescrolloff  = 8
+vim.opt.numberwidth = 3
+vim.opt.signcolumn = "yes:1"
+vim.opt.cursorline = true
+vim.opt.cursorlineopt = "number"
+vim.opt.scrolloff = 8
+vim.opt.sidescrolloff = 8
 
--- minimal divider chars: thin vertical, blank EOB, blank fold col
 vim.opt.fillchars:append({
-  eob       = " ",   -- no ~ on empty lines
-  vert      = "│",
-  vertleft  = "│",
+  eob = " ",
+  vert = "│",
+  vertleft = "│",
   vertright = "│",
-  horiz     = "─",
-  horizup   = "─",
+  horiz = "─",
+  horizup = "─",
   horizdown = "─",
-  fold      = " ",
-  foldsep   = " ",
-  foldopen  = "▾",
+  fold = " ",
+  foldsep = " ",
+  foldopen = "▾",
   foldclose = "▸",
-  diff      = "╱",
+  diff = "╱",
 })
 
--- cursor shapes encode mode (so we can drop the lualine mode label)
 vim.opt.guicursor = table.concat({
   "n-v-c:block-Cursor",
   "i-ci-ve:ver25-Cursor",
