@@ -1,3 +1,9 @@
+-- Dedicated Python host venv for remote plugins (e.g. molten-nvim)
+local nvim_py = vim.fn.stdpath("data") .. "/venv/bin/python"
+if vim.fn.executable(nvim_py) == 1 then
+  vim.g.python3_host_prog = nvim_py
+end
+
 vim.opt.clipboard = "unnamedplus"
 vim.opt.completeopt = { "menuone", "noselect" }
 vim.opt.fileencoding = "utf-8"
@@ -8,6 +14,8 @@ vim.opt.mouse = ""
 vim.opt.pumheight = 10
 vim.opt.splitbelow = true
 vim.opt.splitright = true
+vim.opt.splitkeep = "screen"
+vim.opt.autoread = true
 vim.opt.swapfile = false
 vim.opt.termguicolors = true
 vim.opt.timeout = true

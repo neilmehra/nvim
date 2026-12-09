@@ -6,6 +6,11 @@ return {
       { "<leader>ff", "<cmd>Telescope find_files<cr>", desc = "Find files" },
       { "<leader>ft", "<cmd>Telescope live_grep<cr>", desc = "Live grep" },
       { "<leader>fb", "<cmd>Telescope buffers<cr>", desc = "Buffers" },
+      { "<leader>fr", "<cmd>Telescope oldfiles<cr>", desc = "Recent files" },
+      { "<leader>fw", "<cmd>Telescope grep_string<cr>", desc = "Grep word under cursor" },
+      { "<leader>fs", "<cmd>Telescope lsp_document_symbols<cr>", desc = "Document symbols" },
+      { "<leader>fd", "<cmd>Telescope diagnostics<cr>", desc = "Diagnostics" },
+      { "<leader>f/", "<cmd>Telescope current_buffer_fuzzy_find<cr>", desc = "Fuzzy find in buffer" },
     },
     dependencies = {
       "nvim-lua/plenary.nvim",
@@ -17,7 +22,11 @@ return {
           prompt_prefix = " ",
           selection_caret = " ",
           path_display = { "smart" },
-          file_ignore_patterns = { ".git/", "node_modules" },
+          file_ignore_patterns = {
+            ".git/", "node_modules", "%.venv/", "venvs/",
+            "%.parquet$", "%.png$", "%.jpg$", "%.pdf$", "%.pt$", "%.safetensors$",
+            "_runs%.json$", "_train%.json$", "_coretrain.*%.json$", "_fastval.*%.json$",
+          },
           mappings = {
             i = {
               ["<C-n>"] = actions.cycle_history_next,

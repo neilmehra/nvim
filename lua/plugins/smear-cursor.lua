@@ -2,6 +2,10 @@ return {
   {
     "sphamba/smear-cursor.nvim",
     event = "VeryLazy",
+    -- Kitty has native GPU cursor_trail; skip smear-cursor.nvim inside Kitty to avoid double-smearing.
+    cond = function()
+      return vim.env.KITTY_WINDOW_ID == nil
+    end,
     opts = {
       -- short, snappy trail — visible enough that flash/H/M/L/G feel intentional,
       -- not so much that small j/k movements draw attention

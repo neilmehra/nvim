@@ -63,6 +63,8 @@ return {
       })
 
       vim.lsp.enable(SERVERS)
+      -- Use the server from the project's opam environment, not Mason.
+      vim.lsp.enable("ocamllsp")
     end,
   },
 
@@ -91,7 +93,7 @@ return {
     dependencies = { "williamboman/mason.nvim" },
     opts = {
       ensure_installed = SERVERS,
-      automatic_enable = true,
+      automatic_enable = { exclude = { "ocamllsp" } },
     },
     config = function(_, opts)
       require("mason-lspconfig").setup(opts)
@@ -106,7 +108,7 @@ return {
     config = function()
       local nls = require "null-ls"
       nls.setup {
-        debug = true,
+        debug = false,
         sources = {
           nls.builtins.formatting.stylua,
           nls.builtins.formatting.black,

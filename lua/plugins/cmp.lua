@@ -8,6 +8,7 @@ return {
       "hrsh7th/cmp-path",
       "hrsh7th/cmp-cmdline",
       "hrsh7th/cmp-nvim-lua",
+      "hrsh7th/cmp-emoji",
       "saadparwaiz1/cmp_luasnip",
       "L3MON4D3/LuaSnip",
     },
@@ -75,6 +76,7 @@ return {
               nvim_lsp = "LSP",
               nvim_lua = "Lua",
               luasnip = "Snip",
+              emoji = "Emoji",
               buffer = "Buf",
               path = "Path",
               cmdline = "Cmd",
@@ -86,6 +88,7 @@ return {
           { name = "nvim_lsp" },
           { name = "nvim_lua" },
           { name = "luasnip" },
+          { name = "emoji" },
           { name = "buffer" },
           { name = "path" },
         },
@@ -124,5 +127,4 @@ return {
       })
     end,
   },
-
 }

@@ -82,6 +82,7 @@ end
 ---Open the viewer at the default URL, rebuilding + restarting first.
 function M.open()
   if not restart() then return end
+  pcall(function() require("kb.sync").reset_backoff() end)
   open_url(kb.viewer_url .. "/")
 end
 
@@ -94,6 +95,11 @@ function M.open_focus()
     M.open(); return
   end
   if not restart() then return end
+  pcall(function()
+    local sync = require("kb.sync")
+    sync.reset_backoff()
+    sync.send_cursor(0, true)
+  end)
   open_url(kb.viewer_url .. "/#focus=" .. slug)
 end
 

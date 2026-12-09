@@ -4,6 +4,10 @@ return {
     event = { "BufReadPost", "BufNewFile" },
     opts = {
       on_attach = function(bufnr)
+        -- .ipynb buffers hold jupytext's converted text, not the file on disk
+        if vim.api.nvim_buf_get_name(bufnr):match("%.ipynb$") then
+          return false
+        end
         local gs = require("gitsigns")
         local function map(mode, l, r, desc)
           vim.keymap.set(mode, l, r, { buffer = bufnr, desc = desc })
