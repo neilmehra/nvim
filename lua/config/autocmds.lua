@@ -28,7 +28,7 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
-vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
+vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
   group = grp,
   callback = function()
     if vim.fn.mode() ~= "c" and vim.bo.buftype == "" then

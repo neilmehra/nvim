@@ -1,8 +1,9 @@
 local M = {}
 
 local PACK_CANDIDATES = {
-  "tools/nvim/pack.lua",
+  "nvim/pack.lua",
   ".nvim/pack.lua",
+  "tools/nvim/pack.lua",
 }
 
 local function find_pack(start_dir)
@@ -50,6 +51,16 @@ local function resolve_enabled_list(enable, available)
   return out
 end
 
+local function peek_pack_id(pack_path)
+  local f = io.open(pack_path, "r")
+  if not f then
+    return nil
+  end
+  local head = f:read(512) or ""
+  f:close()
+  return head:match('id%s*=%s*"([^"]+)"') or head:match("id%s*=%s*'([^']+)'")
+end
+
 function M.collect_project_specs(manifest, cwd)
   local projects = manifest.projects
   if type(projects) ~= "table" then
@@ -61,12 +72,23 @@ function M.collect_project_specs(manifest, cwd)
     return {}, nil
   end
 
-  local ok_read, src = pcall(vim.secure.read, pack_path)
-  if not ok_read or not src then
+  local peek_id = peek_pack_id(pack_path)
+  local peek_cfg = (peek_id and projects[peek_id]) or projects["*"]
+  if type(peek_cfg) ~= "table" or peek_cfg.enabled == false then
     return {}, nil
   end
 
-  local chunk, load_err = load(src, "@" .. pack_path)
+  local chunk, load_err
+  if peek_cfg.trusted == true then
+    chunk, load_err = loadfile(pack_path)
+  else
+    local ok_read, src = pcall(vim.secure.read, pack_path)
+    if not ok_read or not src then
+      return {}, nil
+    end
+    chunk, load_err = load(src, "@" .. pack_path)
+  end
+
   if not chunk then
     vim.notify("project pack load error: " .. tostring(load_err), vim.log.levels.WARN)
     return {}, nil

@@ -12,6 +12,7 @@ return {
   },
   projects = {
     dgcore = {
+      trusted = true,
       enable = { "review", "lsp", "telescope", "alpha" },
       opts = {
         review = {
