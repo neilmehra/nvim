@@ -1,5 +1,5 @@
 -- lua/kb/snippets/markdown.lua
--- Generic markdown helpers for the KB. No type-specific scaffolds.
+-- Generic markdown helpers for the KB (Typst math syntax).
 
 local ls = require("luasnip")
 local s = ls.snippet
@@ -11,9 +11,10 @@ ls.add_snippets("markdown", {
   -- Inline entity ref
   s("er", fmt("<entity/{}>", { i(1) })),
 
-  -- Math
-  s("dm", fmt("$$ {} $$", { i(1) })),
+  -- Typst math
+  s("dm", fmt("$$\n{}\n$$", { i(1) })),
   s("im", fmt("${}$", { i(1) })),
-  s("ra", { t("$\\rightarrow$") }),
-  s("la", { t("$\\leftarrow$") }),
+  s("ra", { t("$arrow.r$") }),
+  s("la", { t("$arrow.l$") }),
+  s("mt", { t("$arrow.r.bar$") }),
 })

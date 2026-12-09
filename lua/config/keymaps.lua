@@ -28,3 +28,6 @@ keymap("n", "<S-q>", delete_buffer, opts)
 keymap("v", "p", '"_dP', opts)
 keymap("v", "<", "<gv", opts)
 keymap("v", ">", ">gv", opts)
+
+keymap("n", "<leader>/", "gcc", { remap = true, silent = true, desc = "Toggle comment (line)" })
+keymap("x", "<leader>/", "gc", { remap = true, silent = true, desc = "Toggle comment (selection)" })

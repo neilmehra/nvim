@@ -123,6 +123,41 @@ return {
       hl("GitSignsAdd", { fg = C.rose })
       hl("GitSignsChange", { fg = C.accent })
       hl("GitSignsDelete", { fg = "#ff6b9d" })
+
+      hl("MiniIndentscopeSymbol", {})
+      hl("MiniIndentscopeSymbolOff", {})
+      hl("LspCodeLens", { link = "NonText" })
+      hl("LspInlayHint", { link = "NonText" })
+      for _, name in ipairs({
+        "MiniIconsAzure",
+        "MiniIconsBlue",
+        "MiniIconsCyan",
+        "MiniIconsGreen",
+        "MiniIconsGrey",
+        "MiniIconsOrange",
+        "MiniIconsPurple",
+        "MiniIconsRed",
+        "MiniIconsYellow",
+      }) do
+        hl(name, {})
+      end
+
+      hl("BlinkCmpMenu", { fg = C.fg, bg = "NONE" })
+      hl("BlinkCmpMenuBorder", { fg = C.mute, bg = "NONE" })
+      hl("BlinkCmpMenuSelection", { fg = C.fg, bg = "#4a1f3d" })
+      hl("BlinkCmpDoc", { fg = C.fg, bg = "NONE" })
+      hl("BlinkCmpDocBorder", { fg = C.mute, bg = "NONE" })
+      hl("BlinkCmpDocSeparator", { fg = C.mute, bg = "NONE" })
+      hl("BlinkCmpSignatureHelp", { fg = C.fg, bg = "NONE" })
+      hl("BlinkCmpSignatureHelpBorder", { fg = C.mute, bg = "NONE" })
+      hl("BlinkCmpLabel", { fg = C.fg })
+      hl("BlinkCmpLabelDeprecated", { fg = C.mute, strikethrough = true })
+      hl("BlinkCmpLabelMatch", { fg = C.fg })
+      hl("BlinkCmpKind", { fg = C.rose })
+      hl("BlinkCmpSource", { fg = C.mute })
+      hl("BlinkCmpGhostText", { fg = C.mute, italic = true })
+      hl("BlinkCmpScrollBarThumb", { bg = C.deep })
+      hl("BlinkCmpScrollBarGutter", { bg = "NONE" })
     end,
   },
 
@@ -171,7 +206,7 @@ return {
           hl = "AlphaHeader",
         }
         if keybind then
-          btn_opts.keymap = { "n", sc_, keybind, { noremap = true, silent = true } }
+          btn_opts.keymap = { "n", sc_, keybind, { noremap = true, silent = true, nowait = true } }
         end
         return {
           type = "button",
@@ -223,6 +258,23 @@ return {
           disabled_filetypes = { "alpha", "dashboard", "noice" },
           component_separators = "",
           section_separators = "",
+          refresh = {
+            statusline = 250,
+            tabline = 1000,
+            winbar = 1000,
+            refresh_time = 64,
+            events = {
+              "WinEnter",
+              "BufEnter",
+              "BufWritePost",
+              "SessionLoadPost",
+              "FileChangedShellPost",
+              "VimResized",
+              "Filetype",
+              "ModeChanged",
+              "DiagnosticChanged",
+            },
+          },
         },
         sections = {
           lualine_a = {},
@@ -230,7 +282,7 @@ return {
           lualine_c = {},
           lualine_x = { diff },
           lualine_y = {},
-          lualine_z = { { "location", padding = { left = 1, right = 1 } } },
+          lualine_z = { { "%3l:%-2v", padding = { left = 1, right = 1 } } },
         },
         inactive_sections = {},
       }
@@ -243,6 +295,13 @@ return {
     dependencies = { "nvim-tree/nvim-web-devicons" },
     config = function()
       local devicons = require("nvim-web-devicons")
+      local meta_cache = {}
+      vim.api.nvim_create_autocmd({ "BufFilePost", "BufDelete", "BufWipeout" }, {
+        callback = function(ev)
+          meta_cache[ev.buf] = nil
+        end,
+      })
+
       require("incline").setup({
         window = {
           margin = { vertical = 0, horizontal = 1 },
@@ -256,16 +315,27 @@ return {
           if bufname == "" then
             return { { "[No Name]", group = "Comment" } }
           end
-          local filename = vim.fn.fnamemodify(bufname, ":t")
-          local parent = vim.fn.fnamemodify(bufname, ":h:t")
-          local icon, icon_color = devicons.get_icon_color(filename, nil, { default = true })
+          local cached = meta_cache[props.buf]
+          if not cached or cached.bufname ~= bufname then
+            local filename = vim.fn.fnamemodify(bufname, ":t")
+            local parent = vim.fn.fnamemodify(bufname, ":h:t")
+            local icon, icon_color = devicons.get_icon_color(filename, nil, { default = true })
+            cached = {
+              bufname = bufname,
+              filename = filename,
+              parent = parent,
+              icon = icon,
+              icon_color = icon_color,
+            }
+            meta_cache[props.buf] = cached
+          end
           local modified = vim.bo[props.buf].modified
           local mod_indicator = modified and { "● ", group = "DiagnosticWarn" } or { "" }
           return {
             mod_indicator,
-            { icon .. " ", guifg = icon_color },
-            { parent .. "/", group = "Comment" },
-            { filename, gui = modified and "bold,italic" or "bold" },
+            { cached.icon .. " ", guifg = cached.icon_color },
+            { cached.parent .. "/", group = "Comment" },
+            { cached.filename, gui = modified and "bold,italic" or "bold" },
           }
         end,
       })
@@ -284,7 +354,6 @@ return {
         override = {
           ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
           ["vim.lsp.util.stylize_markdown"] = true,
-          ["cmp.entry.get_documentation"] = true,
         },
         progress = { enabled = true },
         hover = { enabled = true, silent = true },
@@ -325,8 +394,12 @@ return {
     "rcarriga/nvim-notify",
     opts = {
       timeout = 2500,
-      max_height = function() return math.floor(vim.o.lines * 0.5) end,
-      max_width = function() return math.floor(vim.o.columns * 0.4) end,
+      max_height = function()
+        return math.floor(vim.o.lines * 0.5)
+      end,
+      max_width = function()
+        return math.floor(vim.o.columns * 0.4)
+      end,
       stages = "static",
       render = "compact",
       background_colour = "#080510",
@@ -337,7 +410,16 @@ return {
 
   {
     "stevearc/dressing.nvim",
-    event = "VeryLazy",
+    init = function()
+      vim.ui.select = function(...)
+        require("lazy").load({ plugins = { "dressing.nvim" } })
+        return vim.ui.select(...)
+      end
+      vim.ui.input = function(...)
+        require("lazy").load({ plugins = { "dressing.nvim" } })
+        return vim.ui.input(...)
+      end
+    end,
     opts = {
       input = {
         enabled = true,

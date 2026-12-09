@@ -1,7 +1,8 @@
 return {
   {
     "goerz/jupytext.nvim",
-    lazy = false,
+    ft = { "ipynb" },
+    event = { "BufReadCmd *.ipynb", "BufNewFile *.ipynb" },
     opts = {
       jupytext = vim.fn.executable("jupytext") == 1 and "jupytext" or (vim.fn.stdpath("data") .. "/venv/bin/jupytext"),
       format = "py:percent",
@@ -39,6 +40,7 @@ return {
 
   {
     "3rd/image.nvim",
+    lazy = true,
     build = false,
     opts = {
       backend = "kitty",
@@ -65,7 +67,6 @@ return {
     "benlubas/molten-nvim",
     version = "^1.0.0",
     ft = { "python" },
-    dependencies = { "3rd/image.nvim" },
     build = ":UpdateRemotePlugins",
     init = function()
       vim.g.molten_auto_open_output = false

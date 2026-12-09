@@ -38,6 +38,9 @@ vim.api.nvim_create_autocmd("User", {
   end,
 })
 
+-- ── Live cursor/scroll + buffer sync to kg-serve ─────────────
+require("kb.sync").setup()
+
 -- ── Keymaps ──────────────────────────────────────────────────
 local function map(mode, lhs, rhs, desc)
   vim.keymap.set(mode, lhs, rhs, { silent = true, desc = desc })

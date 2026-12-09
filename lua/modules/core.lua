@@ -14,6 +14,13 @@ return {
     },
     dependencies = {
       "nvim-lua/plenary.nvim",
+      {
+        "nvim-telescope/telescope-fzf-native.nvim",
+        build = "make",
+        cond = function()
+          return vim.fn.executable("make") == 1
+        end,
+      },
     },
     opts = function(_, opts)
       local actions = require("telescope.actions")
@@ -32,6 +39,12 @@ return {
             "%.png$",
             "%.jpg$",
             "%.pdf$",
+            "%.pt$",
+            "%.safetensors$",
+            "_runs%.json$",
+            "_train%.json$",
+            "_coretrain.*%.json$",
+            "_fastval.*%.json$",
           }
         ),
         mappings = {
@@ -85,10 +98,27 @@ return {
           },
         },
       })
+      if vim.fn.executable("fd") == 1 then
+        opts.pickers = vim.tbl_deep_extend("force", opts.pickers or {}, {
+          find_files = {
+            find_command = { "fd", "--type", "f", "--color", "never", "--strip-cwd-prefix" },
+          },
+        })
+      end
+      opts.extensions = vim.tbl_deep_extend("force", opts.extensions or {}, {
+        fzf = {
+          fuzzy = true,
+          override_generic_sorter = true,
+          override_file_sorter = true,
+          case_mode = "smart_case",
+        },
+      })
       return opts
     end,
     config = function(_, opts)
-      require("telescope").setup(opts)
+      local telescope = require("telescope")
+      telescope.setup(opts)
+      pcall(telescope.load_extension, "fzf")
     end,
   },
 
@@ -132,7 +162,6 @@ return {
 
   {
     "mrjones2014/smart-splits.nvim",
-    lazy = false,
     keys = {
       { "<C-h>", function() require("smart-splits").move_cursor_left() end },
       { "<C-j>", function() require("smart-splits").move_cursor_down() end },
@@ -148,7 +177,8 @@ return {
   {
     "nvim-treesitter/nvim-treesitter",
     branch = "main",
-    lazy = false,
+    event = { "BufReadPost", "BufNewFile" },
+    cmd = { "TSInstallAll", "TSUpdate", "TSInstall", "TSUninstall", "TSLog" },
     build = ":TSUpdate",
     config = function()
       local parsers = {
@@ -156,26 +186,49 @@ return {
         "gitignore", "git_rebase", "gitcommit",
         "lua", "luadoc", "make", "html", "json",
         "python", "rust", "markdown", "markdown_inline",
-        "latex", "vim", "vimdoc",
+        "ocaml", "ocaml_interface", "ocamllex", "menhir",
+        "typst", "vim", "vimdoc",
       }
 
-      require("nvim-treesitter").install(parsers)
+      vim.api.nvim_create_user_command("TSInstallAll", function()
+        require("nvim-treesitter").install(parsers)
+      end, { desc = "Install all configured treesitter parsers" })
 
+      local ocaml_parsers = { mli = "ocaml_interface", mll = "ocamllex", mly = "menhir" }
+
+      local function start_ts(buf)
+        if not vim.api.nvim_buf_is_valid(buf) or vim.treesitter.highlighter.active[buf] then
+          return
+        end
+        local ft = vim.bo[buf].filetype
+        if ft == "" then
+          return
+        end
+        local lang = vim.treesitter.language.get_lang(ft)
+        if ft == "ocaml" then
+          local ext = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":e")
+          lang = ocaml_parsers[ext] or lang
+        end
+        if not lang then
+          return
+        end
+        local ok, added = pcall(vim.treesitter.language.add, lang)
+        if not (ok and added) then
+          return
+        end
+        pcall(vim.treesitter.start, buf, lang)
+        vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+      end
+
+      local grp = vim.api.nvim_create_augroup("NeilTreesitterStart", { clear = true })
       vim.api.nvim_create_autocmd("FileType", {
+        group = grp,
         callback = function(ev)
-          local ft = vim.bo[ev.buf].filetype
-          local lang = vim.treesitter.language.get_lang(ft)
-          if not lang then
-            return
-          end
-          local ok, added = pcall(vim.treesitter.language.add, lang)
-          if not (ok and added) then
-            return
-          end
-          pcall(vim.treesitter.start, ev.buf, lang)
-          vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          start_ts(ev.buf)
         end,
       })
+
+      start_ts(vim.api.nvim_get_current_buf())
     end,
   },
 
@@ -249,7 +302,6 @@ return {
   {
     "windwp/nvim-autopairs",
     event = "InsertEnter",
-    dependencies = { "hrsh7th/nvim-cmp" },
     opts = {
       check_ts = true,
       disable_filetype = { "TelescopePrompt" },
@@ -257,30 +309,5 @@ return {
         lua = { "string", "source" },
       },
     },
-    config = function(_, opts)
-      require("nvim-autopairs").setup(opts)
-      local ok, cmp = pcall(require, "cmp")
-      if ok then
-        local cmp_autopairs = require("nvim-autopairs.completion.cmp")
-        cmp.event:on("confirm_done", cmp_autopairs.on_confirm_done())
-      end
-    end,
-  },
-
-  {
-    "numToStr/Comment.nvim",
-    event = { "BufReadPost", "BufNewFile" },
-    dependencies = { "JoosepAlviste/nvim-ts-context-commentstring" },
-    keys = {
-      { "<leader>/", "<Plug>(comment_toggle_linewise_current)", mode = "n", desc = "Toggle comment (line)" },
-      { "<leader>/", "<Plug>(comment_toggle_linewise_visual)", mode = "x", desc = "Toggle comment (selection)" },
-    },
-    opts = function()
-      vim.g.skip_ts_context_commentstring_module = true
-      require("ts_context_commentstring").setup({ enable_autocmd = false })
-      return {
-        pre_hook = require("ts_context_commentstring.integrations.comment_nvim").create_pre_hook(),
-      }
-    end,
   },
 }

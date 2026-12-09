@@ -1,6 +1,8 @@
 local is_mac = vim.fn.has "mac" == 1
+local tex_grp = vim.api.nvim_create_augroup("LaTeXCompile", { clear = true })
 
 vim.api.nvim_create_autocmd("BufWritePost", {
+  group = tex_grp,
   pattern = "*.tex",
   callback = function()
     local file = vim.fn.expand "%:p"
@@ -33,13 +35,18 @@ vim.api.nvim_create_autocmd("BufWritePost", {
 return {
   {
     "OXY2DEV/markview.nvim",
-    ft = { "markdown", "vimwiki" },
+    ft = { "markdown", "typst", "vimwiki" },
     dependencies = {
       "nvim-tree/nvim-web-devicons",
     },
     opts = {
+      latex = { enable = false },
+      typst = {
+        enable = true,
+        symbols = { enable = true },
+      },
       preview = {
-        filetypes = { "markdown", "md", "vimwiki" },
+        filetypes = { "markdown", "md", "typst", "vimwiki" },
         ignore_buftypes = { "nofile", "terminal" },
         modes = { "n", "no", "c" },
         hybrid_modes = { "i" },
@@ -51,11 +58,18 @@ return {
         },
       },
     },
+    config = function(_, opts)
+      require("markview").setup(opts)
+      require("typst_symbols").setup()
+      if vim.bo.filetype == "markdown" then
+        require("typst_symbols").attach(0)
+      end
+    end,
   },
 
   {
     "selimacerbas/markdown-preview.nvim",
-    ft = { "markdown" },
+    cmd = { "MarkdownPreview", "MarkdownPreviewRefresh", "MarkdownPreviewStop" },
     dependencies = { "selimacerbas/live-server.nvim" },
     config = function()
       require("markdown_preview").setup {

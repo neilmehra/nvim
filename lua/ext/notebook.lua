@@ -4,6 +4,8 @@ local MARKER = "^# %%%%"
 local cell_ns = vim.api.nvim_create_namespace("NotebookCellDividers")
 local marimo_job = nil
 local marimo_port = 2718
+local decorate_timers = {}
+local DECORATE_DEBOUNCE_MS = 150
 
 local function cell_bounds(lines, lnum)
   local s = lnum
@@ -227,6 +229,8 @@ function M.insert_marimo_cell()
     }
     local start = (#buf_lines == 1 and buf_lines[1] == "") and 0 or #buf_lines
     vim.api.nvim_buf_set_lines(0, start, #buf_lines, false, template)
+    vim.b[0].notebook_has_cells = true
+    M.decorate_cells(0)
     vim.api.nvim_win_set_cursor(0, { start + 8, 4 })
     vim.cmd("startinsert!")
     return
@@ -234,6 +238,8 @@ function M.insert_marimo_cell()
   local row = vim.fn.line(".")
   local snippet = { "", "", "@app.cell", "def _():", "    ", "    return" }
   vim.api.nvim_buf_set_lines(0, row, row, false, snippet)
+  vim.b[0].notebook_has_cells = true
+  M.decorate_cells(0)
   vim.api.nvim_win_set_cursor(0, { row + 5, 4 })
   vim.cmd("startinsert!")
 end
@@ -263,33 +269,149 @@ function M.insert_cell(markdown)
   local header = markdown and "# %% [markdown]" or "# %%"
   local lines = markdown and { "", header, "# ", "" } or { "", header, "" }
   vim.api.nvim_buf_set_lines(0, row, row, false, lines)
+  vim.b[0].notebook_has_cells = true
+  M.decorate_cells(0)
   vim.api.nvim_win_set_cursor(0, { row + 3, markdown and 2 or 0 })
   vim.cmd("startinsert!")
 end
 
+local function is_cell_line(line)
+  return line:sub(1, 4) == "# %%" or line:sub(1, 9) == "@app.cell"
+end
+
+local function stop_decorate_timer(buf)
+  local timer = decorate_timers[buf]
+  if timer then
+    decorate_timers[buf] = nil
+    if not timer:is_closing() then
+      timer:stop()
+      timer:close()
+    end
+  end
+end
+
 function M.decorate_cells(buf)
+  buf = (buf and buf ~= 0) and buf or vim.api.nvim_get_current_buf()
   if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].filetype ~= "python" then
     return
   end
-  vim.api.nvim_buf_clear_namespace(buf, cell_ns, 0, -1)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  local width = math.min(math.max(vim.api.nvim_win_get_width(0) - 8, 40), 96)
-  for i, line in ipairs(lines) do
-    local label
-    if line:match(MARKER) then
-      label = (line:match("%[markdown%]") and " Markdown ") or (line:match("%[raw%]") and " Raw ") or " Code "
-    elseif line:match("^@app%.cell") then
-      label = " Marimo Cell "
-    end
-    if label then
-      local rule = "───" .. label .. string.rep("─", math.max(width - #label - 3, 8))
-      vim.api.nvim_buf_set_extmark(buf, cell_ns, i - 1, 0, {
-        virt_lines_above = true,
-        virt_lines = { { { rule, "FloatBorder" } } },
-        hl_mode = "combine",
-      })
+  local found = {}
+  for i = 1, #lines do
+    local line = lines[i]
+    if line:sub(1, 4) == "# %%" then
+      local label = (line:find("[markdown]", 5, true) and " Markdown ")
+        or (line:find("[raw]", 5, true) and " Raw ")
+        or " Code "
+      found[#found + 1] = { i - 1, label }
+    elseif line:sub(1, 9) == "@app.cell" then
+      found[#found + 1] = { i - 1, " Marimo Cell " }
     end
   end
+  if #found == 0 then
+    if vim.b[buf].notebook_has_cells then
+      vim.api.nvim_buf_clear_namespace(buf, cell_ns, 0, -1)
+    end
+    vim.b[buf].notebook_has_cells = false
+    vim.b[buf].notebook_last_width = nil
+    return
+  end
+  vim.b[buf].notebook_has_cells = true
+  local width = math.min(math.max(vim.api.nvim_win_get_width(0) - 8, 40), 96)
+  vim.b[buf].notebook_last_width = width
+  vim.api.nvim_buf_clear_namespace(buf, cell_ns, 0, -1)
+  for _, item in ipairs(found) do
+    local lnum, label = item[1], item[2]
+    local rule = "───" .. label .. string.rep("─", math.max(width - #label - 3, 8))
+    vim.api.nvim_buf_set_extmark(buf, cell_ns, lnum, 0, {
+      virt_lines_above = true,
+      virt_lines = { { { rule, "FloatBorder" } } },
+      hl_mode = "combine",
+    })
+  end
+end
+
+local function schedule_decorate(buf)
+  local timer = decorate_timers[buf]
+  if not timer then
+    timer = vim.uv.new_timer()
+    decorate_timers[buf] = timer
+  end
+  timer:stop()
+  timer:start(
+    DECORATE_DEBOUNCE_MS,
+    0,
+    vim.schedule_wrap(function()
+      if vim.api.nvim_buf_is_valid(buf) then
+        M.decorate_cells(buf)
+      else
+        stop_decorate_timer(buf)
+      end
+    end)
+  )
+end
+
+local function inserted_range_has_cell(buf)
+  local s = vim.fn.line("'[")
+  local e = vim.fn.line("']")
+  if s < 1 or e < s then
+    return false
+  end
+  local lines = vim.api.nvim_buf_get_lines(buf, s - 1, e, false)
+  for i = 1, #lines do
+    if is_cell_line(lines[i]) then
+      return true
+    end
+  end
+  return false
+end
+
+local function attach_python_buffer(buf, grp)
+  if not vim.api.nvim_buf_is_valid(buf) or vim.b[buf].notebook_attached then
+    return
+  end
+  vim.b[buf].notebook_attached = true
+  M.set_keymaps(buf)
+  M.decorate_cells(buf)
+  vim.api.nvim_create_autocmd("TextChanged", {
+    group = grp,
+    buffer = buf,
+    callback = function(e)
+      if vim.b[e.buf].notebook_has_cells then
+        schedule_decorate(e.buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("InsertLeave", {
+    group = grp,
+    buffer = buf,
+    callback = function(e)
+      if vim.b[e.buf].notebook_has_cells or inserted_range_has_cell(e.buf) then
+        vim.b[e.buf].notebook_has_cells = true
+        schedule_decorate(e.buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = grp,
+    buffer = buf,
+    callback = function(e)
+      if vim.b[e.buf].notebook_has_cells then
+        local width = math.min(math.max(vim.api.nvim_win_get_width(0) - 8, 40), 96)
+        if vim.b[e.buf].notebook_last_width ~= width then
+          M.decorate_cells(e.buf)
+        end
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    group = grp,
+    buffer = buf,
+    once = true,
+    callback = function(e)
+      stop_decorate_timer(e.buf)
+    end,
+  })
 end
 
 local function notebook_has_outputs(path)
@@ -365,56 +487,62 @@ end
 
 function M.setup_molten()
   local has_magick = vim.fn.executable("magick") == 1 or vim.fn.executable("convert") == 1
-  local images = has_magick
-  if images and vim.env.TMUX then
-    local out = vim.fn.system({ "tmux", "show", "-Apv", "allow-passthrough" })
-    images = vim.v.shell_error == 0 and (out:match("on%s*$") or out:match("all%s*$")) ~= nil
-    if not images then
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "MoltenInitPost",
-        once = true,
-        callback = function()
-          vim.notify(
-            "Molten: plots disabled, this tmux server lacks allow-passthrough. Restart tmux (>= 3.3) to enable.",
-            vim.log.levels.WARN
-          )
-        end,
-      })
-    end
+  vim.g.molten_image_provider = has_magick and "image.nvim" or "none"
+  if has_magick and vim.env.TMUX then
+    vim.system({ "tmux", "show", "-Apv", "allow-passthrough" }, { text = true }, function(res)
+      local ok_pass = res.code == 0 and res.stdout and (res.stdout:match("on%s*$") or res.stdout:match("all%s*$")) ~= nil
+      if not ok_pass then
+        vim.schedule(function()
+          vim.g.molten_image_provider = "none"
+          vim.api.nvim_create_autocmd("User", {
+            pattern = "MoltenInitPost",
+            once = true,
+            callback = function()
+              vim.notify(
+                "Molten: plots disabled, this tmux server lacks allow-passthrough. Restart tmux (>= 3.3) to enable.",
+                vim.log.levels.WARN
+              )
+            end,
+          })
+        end)
+      end
+    end)
   end
-  vim.g.molten_image_provider = images and "image.nvim" or "none"
 
   local grp = vim.api.nvim_create_augroup("NotebookKeys", { clear = true })
   vim.api.nvim_create_autocmd("FileType", {
     group = grp,
     pattern = "python",
     callback = function(e)
-      M.set_keymaps(e.buf)
-      M.decorate_cells(e.buf)
-    end,
-  })
-  vim.api.nvim_create_autocmd({ "BufEnter", "TextChanged", "InsertLeave" }, {
-    group = grp,
-    callback = function(e)
-      if vim.bo[e.buf].filetype == "python" then
-        M.decorate_cells(e.buf)
-      end
+      attach_python_buffer(e.buf, grp)
     end,
   })
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype == "python" then
-      M.set_keymaps(buf)
-      M.decorate_cells(buf)
+      attach_python_buffer(buf, grp)
     end
   end
-  local ok, wk = pcall(require, "which-key")
-  if ok then
-    wk.add({
-      { "<leader>j", group = "jupyter" },
-      { "<leader>m", group = "marimo" },
+
+  local function register_wk()
+    local wk = package.loaded["which-key"]
+    if wk then
+      wk.add({
+        { "<leader>j", group = "jupyter" },
+        { "<leader>m", group = "marimo" },
+      })
+    end
+  end
+  if package.loaded["which-key"] then
+    register_wk()
+  else
+    vim.api.nvim_create_autocmd("User", {
+      group = grp,
+      pattern = "VeryLazy",
+      once = true,
+      callback = register_wk,
     })
   end
-  vim.api.nvim_create_autocmd("VimLeavePre", { callback = M.stop_marimo })
+  vim.api.nvim_create_autocmd("VimLeavePre", { group = grp, callback = M.stop_marimo })
 end
 
 return M
